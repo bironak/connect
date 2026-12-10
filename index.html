@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e6edf0;--panel:#f7fafb;--card:#fff;--ink:#132a3a;--soft:#5b7080;--teal:#17695f;--on:#fff;--line:#d3dee3;--gold:#e9a93a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c171e;--panel:#12212b;--card:#1b2e3a;--ink:#e8f0f3;--soft:#93a9b6;--teal:#4cc2ad;--on:#062a25;--line:#29404e}}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;height:100dvh;overflow:hidden}
+body{font:16px/1.45 Figtree,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.screen{height:100%;max-width:760px;margin:auto;background:var(--panel);display:flex;flex-direction:column}
+[hidden]{display:none!important}
+#join{justify-content:center;padding:24px;gap:12px;overflow:auto}
+#join>*{width:100%;max-width:380px;margin-inline:auto}
+h1{font-size:1.9rem;line-height:1.15}
+p{color:var(--soft)}
+input,textarea,button{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:12px 14px}
+button{cursor:pointer;font-weight:600}
+button.main{background:var(--teal);border-color:var(--teal);color:var(--on)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+header{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.seats{display:flex}
+.seat{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--teal);color:var(--on);border:2px solid var(--card)}
+.seat+.seat{margin-left:-10px;background:var(--gold);color:#2b1d00}
+.seat.empty{background:var(--card);color:var(--soft);border:2px dashed var(--soft)}
+.who{flex:1;min-width:0}
+.who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who small{color:var(--soft)}
+header button{padding:7px 12px;font-size:.9rem}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:6px}
+.msg{max-width:80%;align-self:flex-start;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:8px 13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--teal);border-color:var(--teal);color:var(--on);border-radius:18px 18px 4px 18px}
+.msg span{display:block;font-size:.72rem;opacity:.75;text-align:right}
+.note{margin:auto;text-align:center;max-width:320px}
+#err{color:#d4483b;padding:0 14px;font-size:.9rem}
+footer{display:flex;gap:8px;align-items:flex-end;padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+textarea{flex:1;resize:none;max-height:120px;min-width:0}
+.msg a{color:inherit;text-decoration:underline}
+.tool{padding:10px;font-size:1.15rem;line-height:1.2}
+header a{font-size:1.3rem;text-decoration:none;padding:4px 6px}
+#emojis{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px;border-top:1px solid var(--line)}
+#emojis button{border:0;background:none;font-size:1.5rem;padding:6px}
+footer{gap:6px}
+.msg b{display:block;font-size:.75rem;opacity:.8}
+.link{border:0;background:none;color:var(--soft);font-size:.9rem;text-decoration:underline}
+.who b,.who small{display:block;white-space:normal;overflow-wrap:anywhere}
+@media (max-width:420px){.seats{display:none}header{gap:8px}}
+</style>
+</head>
+<body>
+<main id="join" class="screen">
+  <h1>A private chat for two</h1>
+  <p>Enter the same room code. History clears when you close the tab. Your name, room code and status are emailed to the app owner’s notification address.</p>
+  <input id="name" placeholder="Your name" maxlength="20" autocomplete="off">
+  <input id="code" placeholder="Room code (6 or more characters)" maxlength="24" autocapitalize="none" autocomplete="off">
+  <button id="more" class="link">More options</button>
+  <input id="extra" type="email" placeholder="Also email the code to (optional)" aria-label="Optional email" hidden>
+  <button id="enter" class="main">Join chat</button>
+  <button id="make">Create a new code</button>
+  <p id="joinErr" role="alert"></p>
+</main>
+
+<section id="chat" class="screen" hidden>
+  <header>
+    <div class="seats"><div class="seat" id="meSeat"></div><div class="seat empty" id="youSeat">?</div></div>
+    <div class="who"><b id="title"></b><small id="status"></small></div>
+    <a id="video" href="https://p2p.mirotalk.com" target="_blank" rel="noopener" aria-label="Start video call" style="flex:none" title="Start video call">📹</a>
+    <button id="copy">Copy code</button>
+    <button id="exit">Leave</button>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <div id="err" role="alert"></div>
+  <div id="emojis" hidden></div>
+  <footer>
+    <button id="smile" class="tool" aria-label="Emojis">😊</button>
+    <textarea id="text" rows="1" maxlength="800" placeholder="Message" aria-label="Message"></textarea>
+    <button id="send" class="main" disabled>Send</button>
+  </footer>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'duo_chat';
+// A random ID for this device (no chat data), so only it can reclaim your name
+let DEVICE;
+try { DEVICE = localStorage.getItem('duo_device'); } catch (e) {}
+const CALL = 'https://p2p.mirotalk.com/join?room=';
+const callUrl = link => link + '&name=' + encodeURIComponent(S.name) + '&audio=1&video=1';
+let S = null, timer, typedAt = 0, partner = null, sending = false;
+
+// sessionStorage is erased by the browser when the tab is closed
+function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function load() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { return null; } }
+function wipe() { try { sessionStorage.removeItem(KEY); } catch (e) {} }
+
+const call = (fn, ...args) => new Promise((ok, no) =>
+  google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
+const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),
+  b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const clean = e => String(e.message || e).replace(/^(Error|Exception): /, '');
+if (!DEVICE) {
+  DEVICE = random(24);
+  try { localStorage.setItem('duo_device', DEVICE); } catch (e) {}
+}
+
+async function join(state, extra) {
+  $('enter').disabled = true;
+  $('joinErr').textContent = 'Joining…';
+  try {
+    await call('join', state.code, state.id, state.name, DEVICE, extra);
+    S = state; save();
+    $('join').hidden = true; $('chat').hidden = false;
+    $('meSeat').textContent = S.name[0].toUpperCase();
+    $('joinErr').textContent = '';
+    render(); poll();
+  } catch (e) { $('joinErr').textContent = clean(e); }
+  $('enter').disabled = false;
+}
+
+function render() {
+  const log = $('log');
+  log.textContent = '';
+  if (!S.list.length) {
+    const p = document.createElement('p');
+    p.className = 'note';
+    p.textContent = 'No messages yet. Share the room code with the other person.';
+    log.append(p);
+  }
+  S.list.forEach(m => {
+    const d = document.createElement('div'), s = document.createElement('span');
+    d.className = 'msg' + (m.me ? ' me' : '');
+    const who = document.createElement('b');
+    who.textContent = m.me ? 'You (' + S.name + ')' : m.name;
+    d.append(who);
+    // Web links become clickable; everything else stays plain text
+    m.text.split(/(https:\/\/\S+)/).forEach((part, i) => {
+      if (i % 2) {
+        const a = document.createElement('a');
+        const isCall = part.startsWith(CALL);
+        a.href = isCall ? callUrl(part) : part;
+        a.textContent = isCall ? '📹 Join video call' : part;
+        a.target = '_blank'; a.rel = 'noopener noreferrer';
+        d.append(a);
+      } else d.append(part);
+    });
+    s.textContent = new Date(m.t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+      + (m.me ? (m.read ? ' ✓✓' : ' ✓') : '');
+    d.append(s); log.append(d);
+  });
+  log.scrollTop = log.scrollHeight;
+}
+
+async function poll() {
+  clearTimeout(timer);
+  const me = S;
+  if (!me) return;
+  try {
+    const r = await call('sync', me.code, me.id, me.last, Date.now() - typedAt < 2500);
+    if (S !== me) return;
+    if (r.replaced) {
+      S = null; partner = null; wipe();
+      $('chat').hidden = true; $('join').hidden = false; $('send').disabled = true;
+      $('joinErr').textContent = 'You joined this chat again from another tab or device.';
+    }
+    else if (r.gone) { await call('join', me.code, me.id, me.name, DEVICE); }
+    else {
+      let changed = false;
+      r.msgs.filter(m => m.n > S.last).forEach(m => {
+        S.list.push({ n: m.n, text: m.text, t: m.t, name: r.partner ? r.partner.name : 'Other user' }); S.last = m.n; changed = true;
+      });
+      partner = r.partner;
+      if (partner) S.list.forEach(m => {
+        if (m.me && !m.read && partner.ack >= m.n) { m.read = true; changed = true; }
+      });
+      if (changed) { save(); render(); }
+      $('title').textContent = !partner ? 'Waiting for the other person'
+        : partner.name + (partner.typing ? ' is typing…' : partner.online ? ' is online' : ' is away');
+      $('status').textContent = 'You (' + S.name + ') · ' + (partner ? 'Online' : 'Room: ' + S.code);
+      $('youSeat').textContent = partner ? partner.name[0].toUpperCase() : '?';
+      $('youSeat').classList.toggle('empty', !partner);
+      $('send').disabled = !partner || sending;
+    }
+    $('err').textContent = '';
+  } catch (e) {
+    if (S === me) { $('err').textContent = clean(e); $('status').textContent = 'You (' + S.name + ') · Reconnecting…'; }
+  }
+  if (S === me) { clearTimeout(timer); timer = setTimeout(poll, document.hidden ? 8000 : 2000); }
+}
+
+async function send() {
+  const text = $('text').value.trim();
+  if (!text || !partner || sending) return;
+  sending = true; $('send').disabled = true;
+  try {
+    const m = await call('send', S.code, S.id, text);
+    S.list.push({ n: m.n, text: m.text, t: m.t, me: true });
+    $('text').value = ''; $('text').style.height = '';
+    save(); render();
+  } catch (e) { $('err').textContent = 'Not sent. ' + clean(e); }
+  sending = false; $('send').disabled = !partner;
+}
+
+$('make').onclick = () => $('code').value = random(10);
+$('enter').onclick = () => {
+  const name = $('name').value.trim(), code = $('code').value.trim().toLowerCase();
+  if (!name || code.length < 6) return $('joinErr').textContent = 'Enter your name and a code of 6 or more characters.';
+  const extra = $('extra').value.trim();
+  if (extra && !$('extra').checkValidity()) return $('joinErr').textContent = 'Check the optional email address.';
+  join({ name, code, id: random(24), last: 0, list: [] }, extra);
+};
+$('send').onclick = send;
+$('more').onclick = () => $('extra').hidden = !$('extra').hidden;
+['😀','😂','😊','😍','😘','😎','🤔','😢','😡','👍','👏','🙏','❤️','🔥','🎉','📹','📞','👋'].forEach(e => {
+  const b = document.createElement('button');
+  b.textContent = e;
+  b.onclick = () => {
+    const t = $('text');
+    if (t.value.length + e.length <= t.maxLength) t.setRangeText(e, t.selectionStart, t.selectionEnd, 'end');
+  };
+  $('emojis').append(b);
+});
+$('smile').onclick = () => $('emojis').hidden = !$('emojis').hidden;
+$('video').onclick = async e => {
+  if (!partner) { e.preventDefault(); $('err').textContent = 'Wait for the other person to join.'; return; }
+  const link = CALL + 'duo-' + random(20);
+  $('video').href = callUrl(link);  // opens the call in a new tab
+  try {
+    const m = await call('send', S.code, S.id, link);
+    S.list.push({ n: m.n, text: m.text, t: m.t, me: true });
+    save(); render();
+  } catch (err) { $('err').textContent = 'Invite not sent. ' + clean(err); }
+};
+$('text').oninput = e => {
+  typedAt = Date.now();
+  e.target.style.height = 'auto';
+  e.target.style.height = e.target.scrollHeight + 2 + 'px';
+};
+$('text').onkeydown = e => {
+  // Enter sends on computers; on phones it adds a new line
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) {
+    e.preventDefault(); send();
+  }
+};
+$('copy').onclick = () => navigator.clipboard.writeText(S.code)
+  .then(() => $('copy').textContent = 'Copied')
+  .catch(() => $('err').textContent = 'Room code: ' + S.code);
+$('exit').onclick = async () => {
+  const me = S;
+  S = null; clearTimeout(timer); wipe();
+  try { await call('leave', me.code, me.id); } catch (e) {}
+  $('chat').hidden = true; $('join').hidden = false;
+  $('log').textContent = ''; partner = null; $('send').disabled = true;
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S) poll(); });
+
+const old = load();
+if (old) join(old);
+</script>
+</body>
+</html>
