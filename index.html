@@ -98,7 +98,7 @@ function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch 
 function load() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { return null; } }
 function wipe() { try { sessionStorage.removeItem(KEY); } catch (e) {} }
 
-const API = 'https://script.google.com/macros/s/AKfycby1S2y6X1O_gsF36f6guAOvIoeixYrHkO0eWjRzlKkYE1fJ0ftMDW9SyWA5tD7MuxoQNw/exec';
+const API = 'https://script.google.com/macros/s/AKfycbwaol61RKGKVP7_UbW3G8_ZnucCBdsPhEfIweE30YWsY7tBkRdUmSS5BWOTZs-K3FTFmg/exec';
 const call = async (fn, ...args) => {
   const res = await fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn, args }) });
   const data = await res.json();
