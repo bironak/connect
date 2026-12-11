@@ -1,9 +1,6 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Private Connect</title>
 <base target="_top">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -54,14 +51,14 @@ footer{gap:6px}
 </head>
 <body>
 <main id="join" class="screen">
-  <h1>A private chat for two</h1>
-  <p>Enter the same room code. History clears when you close the tab. Your name, room code and status are emailed to the app owner’s notification address.</p>
+  <h1>Hidden Bonding</h1>
+  <p>Enter name with the same room code and start building a hidden bond.</p>
   <input id="name" placeholder="Your name" maxlength="20" autocomplete="off">
   <input id="code" placeholder="Room code (6 or more characters)" maxlength="24" autocapitalize="none" autocomplete="off">
-  <button id="more" class="link">More options</button>
   <input id="extra" type="email" placeholder="Also email the code to (optional)" aria-label="Optional email" hidden>
-  <button id="enter" class="main">Join chat</button>
+  <button id="enter" class="main">Join Bonding</button>
   <button id="make">Create a new code</button>
+  <button id="more" class="link">More options</button>
   <p id="joinErr" role="alert"></p>
 </main>
 
@@ -98,13 +95,8 @@ function save() { try { sessionStorage.setItem(KEY, JSON.stringify(S)); } catch 
 function load() { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch (e) { return null; } }
 function wipe() { try { sessionStorage.removeItem(KEY); } catch (e) {} }
 
-const API = 'https://script.google.com/macros/s/AKfycbwaol61RKGKVP7_UbW3G8_ZnucCBdsPhEfIweE30YWsY7tBkRdUmSS5BWOTZs-K3FTFmg/exec';
-const call = async (fn, ...args) => {
-  const res = await fetch(API, { method: 'POST', credentials: 'omit', body: JSON.stringify({ fn, args }) });
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data.ok;
-};
+const call = (fn, ...args) => new Promise((ok, no) =>
+  google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...args));
 const random = n => Array.from(crypto.getRandomValues(new Uint8Array(n)),
   b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 const clean = e => String(e.message || e).replace(/^(Error|Exception): /, '');
